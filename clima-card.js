@@ -1,6 +1,6 @@
 /*! Clima Card — compact A/C card for Home Assistant · MIT · github.com/stathisktm/clima-card */
 
-const CLIMA_VERSION = "2.1.0";
+const CLIMA_VERSION = "2.1.1";
 
 const CLIMA_DEFAULTS = {
   title: "A/C",
@@ -298,7 +298,7 @@ class ClimaCard extends HTMLElement {
             </div>
           </div>
           <button id="powerControl" class="power-control" type="button" title="Ενεργοποίηση / απενεργοποίηση" aria-label="Ενεργοποίηση / απενεργοποίηση">
-            <ha-icon id="powerIcon" icon="mdi:power-off"></ha-icon>
+            <ha-icon id="powerIcon" icon="mdi:power"></ha-icon>
           </button>
         </div>
 
@@ -564,7 +564,7 @@ class ClimaCard extends HTMLElement {
     const power = root.querySelector("#powerControl");
     power.classList.toggle("is-off", isOff);
     power.classList.toggle("is-on", !isOff);
-    this._setIcon("#powerIcon", isOff ? "mdi:power-off" : "mdi:power");
+    this._setIcon("#powerIcon", "mdi:power");
     power.title = isOff ? "Ενεργοποίηση A/C" : "Απενεργοποίηση A/C";
     power.setAttribute("aria-label", power.title);
 
