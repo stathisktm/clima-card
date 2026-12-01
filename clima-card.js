@@ -1,6 +1,6 @@
 /*! Clima Card — compact A/C card for Home Assistant · MIT · github.com/stathisktm/clima-card */
 
-const CLIMA_VERSION = "2.1.1";
+const CLIMA_VERSION = "2.1.2";
 
 const CLIMA_DEFAULTS = {
   title: "A/C",
@@ -185,7 +185,7 @@ class ClimaCard extends HTMLElement {
         }
 
         /* HEADER */
-        .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 27px; margin-bottom: 4px; }
+        .clima-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 27px; margin-bottom: 4px; }
         .title-wrap { min-width: 0; flex: 1; cursor: pointer; user-select: none; }
         .title-wrap:active { transform: scale(.985); }
         .title-row { display: flex; align-items: center; gap: 5px; min-width: 0; height: 22px; }
@@ -286,7 +286,7 @@ class ClimaCard extends HTMLElement {
       </style>
 
       <ha-card>
-        <div class="card-header">
+        <div class="clima-header">
           <div class="title-wrap" id="titleWrap" title="Πληροφορίες A/C">
             <div class="title-row">
               <ha-icon id="climateIcon" class="climate-icon" icon="mdi:air-conditioner"></ha-icon>
