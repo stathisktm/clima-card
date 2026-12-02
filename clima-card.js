@@ -1,6 +1,6 @@
 /*! Clima Card — compact A/C card for Home Assistant · MIT · github.com/stathisktm/clima-card */
 
-const CLIMA_VERSION = "2.1.2";
+const CLIMA_VERSION = "2.2.0";
 
 const CLIMA_DEFAULTS = {
   title: "A/C",
@@ -171,6 +171,7 @@ class ClimaCard extends HTMLElement {
      ========================= */
 
   _render() {
+    this._fxKey = null;
     this.shadowRoot.innerHTML = `
       <style>
         :host { display: block; width: 100%; box-sizing: border-box; }
@@ -275,6 +276,47 @@ class ClimaCard extends HTMLElement {
         .hidden { display: none !important; }
         .warning { font-size: 10px; opacity: .8; padding: 6px 2px; }
 
+        /* 2.2 — living card: per-mode particles, sheen, comfort delta, animated controls */
+        .clima-header, .hero, .modes, .compact-row, .warning { position: relative; z-index: 1; }
+        .fx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+        .fx .sheen { position: absolute; inset: -40%; opacity: 0; transition: opacity .8s;
+          background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.22), rgba(255,255,255,0) 45%); animation: clima-sheen 11s ease-in-out infinite; }
+        .fx.on .sheen { opacity: 1; }
+        @keyframes clima-sheen { 0%,100% { transform: translate(-8%,-6%); } 50% { transform: translate(14%,10%); } }
+        .fx i { position: absolute; display: block; will-change: transform, opacity; }
+        .fx .flake { top: -14px; color: #fff; font-style: normal; text-shadow: 0 0 4px rgba(255,255,255,.9), 0 0 10px rgba(120,200,255,.9); animation: clima-fall linear infinite; }
+        @keyframes clima-fall { 0% { transform: translate(0,0) rotate(0); opacity: 0; } 10% { opacity: .9; }
+          50% { transform: translate(10px,90px) rotate(180deg); } 100% { transform: translate(-6px,190px) rotate(360deg); opacity: 0; } }
+        .fx .ember { bottom: -8px; width: 4px; height: 4px; border-radius: 50%; background: #ffd36b;
+          box-shadow: 0 0 6px #ff9d00, 0 0 12px #ff5a00; animation: clima-rise ease-out infinite; }
+        @keyframes clima-rise { 0% { transform: translate(0,0) scale(1); opacity: 0; } 15% { opacity: 1; }
+          100% { transform: translate(14px,-170px) scale(.3); opacity: 0; } }
+        .fx .warm { position: absolute; left: -20%; right: -20%; bottom: -60%; height: 120%; border-radius: 50%;
+          background: radial-gradient(ellipse at center, rgba(255,150,60,.35), rgba(255,150,60,0) 60%); animation: clima-warm 4s ease-in-out infinite; }
+        @keyframes clima-warm { 50% { transform: scale(1.08); opacity: .7; } }
+        .fx .gust { left: -40%; height: 2px; width: 70px; border-radius: 2px;
+          background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.7), rgba(255,255,255,0)); animation: clima-gust linear infinite; }
+        @keyframes clima-gust { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateX(560px); opacity: 0; } }
+        .fx .drop { top: -12px; width: 4px; height: 8px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: linear-gradient(180deg, #fff, #8fd3ff); box-shadow: 0 0 6px rgba(255,255,255,.9);
+          animation: clima-drop ease-in infinite; }
+        @keyframes clima-drop { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(190px); opacity: 0; } }
+        .fx .spark { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; animation: clima-spark ease-in-out infinite; }
+        @keyframes clima-spark { 0%,100% { opacity: 0; transform: scale(.4); } 50% { opacity: .9; transform: scale(1.2); } }
+
+        .comfort { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+        .comfort b { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: rgba(255,255,255,.85); transition: width 1.2s ease;
+          box-shadow: 0 0 6px rgba(255,255,255,.8); }
+        .delta { margin-left: 5px; font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 7px; background: rgba(255,255,255,.16); white-space: nowrap; align-self: center; }
+        .delta.ok { background: rgba(255,255,255,.9); color: #222; }
+        .target-temp.pop { animation: clima-pop .35s ease; }
+        @keyframes clima-pop { 40% { transform: scale(1.25); } }
+        .power-control.is-on { animation: clima-breathe 3s ease-in-out infinite; }
+        @keyframes clima-breathe { 50% { box-shadow: 0 0 0 3px rgba(255,255,255,.12), 0 0 12px rgba(255,255,255,.25); } }
+        .fan-control.run ha-icon { animation: clima-spin var(--fan-spin, 1.6s) linear infinite; }
+        .swing-control.run ha-icon { animation: clima-swing 1.8s ease-in-out infinite; }
+        @keyframes clima-swing { 0%,100% { transform: rotate(-18deg); } 50% { transform: rotate(18deg); } }
+        @media (prefers-reduced-motion: reduce) { .fx, .power-control.is-on, .fan-control.run ha-icon, .swing-control.run ha-icon { animation: none !important; } .fx i { display: none; } }
+
         @media (max-width: 430px) {
           ha-card { padding: 6px 9px 7px; }
           .stats { gap: 5px; }
@@ -286,6 +328,7 @@ class ClimaCard extends HTMLElement {
       </style>
 
       <ha-card>
+        <div class="fx" id="fx"></div>
         <div class="clima-header">
           <div class="title-wrap" id="titleWrap" title="Πληροφορίες A/C">
             <div class="title-row">
@@ -309,6 +352,7 @@ class ClimaCard extends HTMLElement {
             <span id="indoorTemp" class="indoor-temp">--</span>
             <span class="temp-unit">°C</span>
             <span class="indoor-label">χώρος</span>
+            <span id="delta" class="delta hidden"></span>
           </div>
           <img id="heroImage" class="hero-image hidden" alt="" />
           <div class="target-block">
@@ -319,6 +363,7 @@ class ClimaCard extends HTMLElement {
             </div>
             <button id="tempUp" class="temp-control" type="button" aria-label="Αύξηση">+</button>
           </div>
+          <div class="comfort hidden" id="comfort"><b></b></div>
         </div>
 
         <div id="modes" class="modes">
@@ -460,7 +505,11 @@ class ClimaCard extends HTMLElement {
 
   _showTarget(value, pending) {
     const target = this.shadowRoot.querySelector("#targetTemp");
-    target.textContent = this._temperature(value);
+    const txt = this._temperature(value);
+    if (target.textContent !== txt && target.textContent !== "--" && txt !== "--") {
+      target.classList.remove("pop"); void target.offsetWidth; target.classList.add("pop");
+    }
+    target.textContent = txt;
     target.classList.toggle("pending", !!pending);
   }
 
@@ -605,6 +654,14 @@ class ClimaCard extends HTMLElement {
     this._setIcon("#swingIcon", this._swingIcon(a.swing_mode));
     swing.title = climaBad(a.swing_mode) ? "Περσίδες" : `Περσίδες: ${a.swing_mode} — πάτα για αλλαγή`;
 
+    // 2.2 — living effects
+    const level = this._fanLevel(a.fan_mode);
+    fan.classList.toggle("run", !isOff);
+    fan.style.setProperty("--fan-spin", `${[2.4, 1.6, 0.9, 0.55][level]}s`);
+    swing.classList.toggle("run", !isOff && !climaBad(a.swing_mode) && String(a.swing_mode).toLowerCase() !== "off");
+    this._renderFx(isOff ? "off" : state, level);
+    this._renderComfort(climate, isOff);
+
     // Info row
     const outside = this._getEntityState(cfg.entity_outside_temp);
     this._updateStat("#outsideStat", "#outsideValue", outside ? `${this._temperature(outside.state)}°` : "--", !!outside);
@@ -737,6 +794,61 @@ class ClimaCard extends HTMLElement {
         ? "Λειτουργία αυτόν τον μήνα — λείπουν κάποιες μέρες από το ιστορικό, η τιμή είναι τουλάχιστον τόση"
         : "Λειτουργία αυτόν τον μήνα";
     }
+  }
+
+  /** 0 = auto/unknown, 1 low, 2 medium, 3 high. */
+  _fanLevel(mode) {
+    const k = String(mode || "").toLowerCase();
+    if (["silent", "quiet", "low", "1", "min"].includes(k)) return 1;
+    if (["medium", "middle", "mid", "2", "mid_low", "mid_high"].includes(k)) return 2;
+    if (["high", "turbo", "strong", "3", "max", "full"].includes(k)) return 3;
+    return 2;
+  }
+
+  /** Per-mode particle layer, rebuilt only when the mode or fan level changes so animations keep running. */
+  _renderFx(state, level) {
+    const fx = this.shadowRoot.querySelector("#fx");
+    if (!fx) return;
+    const key = `${state}|${level}`;
+    if (this._fxKey === key) return;
+    this._fxKey = key;
+    const r = (a, b) => a + Math.random() * (b - a);
+    const n = [6, 7, 10, 14][level];
+    const sp = [1.25, 1.1, 0.85, 0.6][level];
+    let out = "";
+    if (state === "cool") {
+      for (let i = 0; i < n; i++) out += `<i class="flake" style="left:${r(0, 100)}%;font-size:${r(10, 17).toFixed(0)}px;animation-duration:${(r(5, 8) * sp).toFixed(2)}s;animation-delay:-${r(0, 8).toFixed(2)}s">❄</i>`;
+    } else if (state === "heat") {
+      out += `<div class="warm"></div>`;
+      for (let i = 0; i < n; i++) out += `<i class="ember" style="left:${r(0, 100)}%;animation-duration:${(r(3, 5.5) * sp).toFixed(2)}s;animation-delay:-${r(0, 5).toFixed(2)}s"></i>`;
+    } else if (state === "fan_only") {
+      for (let i = 0; i < n; i++) out += `<i class="gust" style="top:${r(8, 92)}%;animation-duration:${(r(1.8, 3) * sp).toFixed(2)}s;animation-delay:-${r(0, 3).toFixed(2)}s"></i>`;
+    } else if (state === "dry") {
+      for (let i = 0; i < n; i++) out += `<i class="drop" style="left:${r(0, 100)}%;animation-duration:${(r(2.4, 4) * sp).toFixed(2)}s;animation-delay:-${r(0, 4).toFixed(2)}s"></i>`;
+    } else if (state === "heat_cool" || state === "auto") {
+      for (let i = 0; i < n; i++) out += `<i class="spark" style="left:${r(0, 100)}%;top:${r(5, 95)}%;animation-duration:${r(2, 4).toFixed(2)}s;animation-delay:-${r(0, 4).toFixed(2)}s"></i>`;
+    }
+    fx.innerHTML = state === "off" ? "" : `<div class="sheen"></div>${out}`;
+    fx.classList.toggle("on", state !== "off");
+  }
+
+  /** "▲ 2.3°" to the target, a thin bar that fills as the room gets there, ✓ once it does. */
+  _renderComfort(climate, isOff) {
+    const root = this.shadowRoot;
+    const a = climate.attributes || {};
+    const indoorEnt = this._getEntityState(this._config.entity_indoor_temp);
+    const cur = Number(indoorEnt ? indoorEnt.state : a.current_temperature);
+    const tgt = Number(this._pendingTemp ?? a.temperature);
+    const delta = root.querySelector("#delta"), bar = root.querySelector("#comfort");
+    const show = !isOff && Number.isFinite(cur) && Number.isFinite(tgt) && ["cool", "heat", "heat_cool", "auto"].includes(climate.state);
+    delta.classList.toggle("hidden", !show);
+    bar.classList.toggle("hidden", !show);
+    if (!show) return;
+    const d = tgt - cur;
+    const ok = Math.abs(d) < 0.5 || (climate.state === "cool" && d >= 0) || (climate.state === "heat" && d <= 0);
+    delta.classList.toggle("ok", ok);
+    delta.textContent = ok ? "✓ στόχος" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1)}°`;
+    bar.firstElementChild.style.width = `${ok ? 100 : Math.max(4, Math.min(100, (1 - Math.abs(d) / 8) * 100))}%`;
   }
 
   _applyThemeAndBackground(state) {
