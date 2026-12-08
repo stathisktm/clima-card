@@ -1,6 +1,6 @@
 /*! Clima Card — compact A/C card for Home Assistant · MIT · github.com/stathisktm/clima-card */
 
-const CLIMA_VERSION = "2.2.0";
+const CLIMA_VERSION = "2.3.0";
 
 const CLIMA_DEFAULTS = {
   title: "A/C",
@@ -201,6 +201,14 @@ class ClimaCard extends HTMLElement {
           background: rgba(255,255,255,.14); letter-spacing: .3px;
         }
 
+        /* hold_toggle: power only by holding (fills the button) + hint on a plain tap */
+        .power-control { position: relative; overflow: hidden; }
+        .power-control::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.45); transform: scaleY(0); transform-origin: bottom; pointer-events: none; }
+        .power-control.charging { animation: none !important; transform: scale(.9); }
+        .power-control.charging::after { transform: scaleY(1); transition: transform var(--hms, 900ms) linear; }
+        .hthint { position: absolute; right: 8px; top: 38px; z-index: 9; pointer-events: none; padding: 3px 10px; border-radius: 10px; background: rgba(0,0,0,.6); font-size: 11px; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+        .hthint.show { opacity: 1; }
+
         /* POWER BUTTON */
         .power-control {
           display: inline-flex; align-items: center; justify-content: center; width: 30px; min-width: 30px; height: 27px; padding: 0;
@@ -329,6 +337,7 @@ class ClimaCard extends HTMLElement {
 
       <ha-card>
         <div class="fx" id="fx"></div>
+        <div class="hthint" id="hthint">Κράτα πατημένο το ⏼</div>
         <div class="clima-header">
           <div class="title-wrap" id="titleWrap" title="Πληροφορίες A/C">
             <div class="title-row">
@@ -414,7 +423,24 @@ class ClimaCard extends HTMLElement {
       });
     };
     root.querySelector("#titleWrap").addEventListener("click", () => this._moreInfo(this._config.entity_climate));
-    root.querySelector("#powerControl").addEventListener("click", () => this._togglePower());
+    const pw = root.querySelector("#powerControl");
+    // hold_toggle (optional): a plain tap on power never switches; holding ~hold_ms does (safety)
+    pw.addEventListener("pointerdown", () => {
+      this._held = false;
+      if (!this._config.hold_toggle) return;
+      const ms = Math.max(300, Number(this._config.hold_ms) || 900);
+      pw.style.setProperty("--hms", ms + "ms");
+      pw.classList.add("charging");
+      this._holdTimer = setTimeout(() => { this._held = true; pw.classList.remove("charging"); this._togglePower(); }, ms);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((e) => pw.addEventListener(e, () => { clearTimeout(this._holdTimer); pw.classList.remove("charging"); }));
+    pw.addEventListener("contextmenu", (e) => { if (this._config.hold_toggle) e.preventDefault(); });
+    pw.addEventListener("click", () => {
+      if (!this._config.hold_toggle) return this._togglePower();
+      if (this._held) return;
+      const h = root.querySelector("#hthint");
+      h.classList.add("show"); clearTimeout(this._hintT); this._hintT = setTimeout(() => h.classList.remove("show"), 1600);
+    });
     root.querySelector("#tempDown").addEventListener("click", () => this._changeTemp(-1));
     root.querySelector("#tempUp").addEventListener("click", () => this._changeTemp(+1));
     root.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => this._setHvacMode(b.dataset.real || b.dataset.mode)));
@@ -874,6 +900,7 @@ const CLIMA_LABELS = {
   show_mode_cool: "Ψύξη", show_mode_heat: "Θέρμανση", show_mode_fan: "Ανεμιστήρας", show_mode_dry: "Αφύγρανση",
   show_mode_auto: "Auto", show_fan_speed: "Κουμπί ανεμιστήρα", show_power_consumption: "Κατανάλωση",
   show_runtime_today: "Ώρες λειτουργίας σήμερα", show_runtime_month: "Ώρες λειτουργίας μήνα",
+  hold_toggle: "Άναμμα/σβήσιμο μόνο με κράτημα (ασφάλεια)", hold_ms: "Διάρκεια κρατήματος (ms)",
   color_cool: "Ψύξη", color_heat: "Θέρμανση", color_dry: "Αφύγρανση", color_fan: "Ανεμιστήρας", color_auto: "Auto", color_off: "Σβηστό",
 };
 
@@ -899,6 +926,7 @@ const CLIMA_SCHEMA = [
     type: "expandable", title: "Εμφάνιση", icon: "mdi:eye-outline",
     schema: [
       { type: "grid", name: "", schema: ["show_mode_cool", "show_mode_heat", "show_mode_fan", "show_mode_dry", "show_mode_auto", "show_fan_speed", "show_power_consumption", "show_runtime_today", "show_runtime_month"].map((name) => ({ name, selector: { boolean: {} } })) },
+      { type: "grid", name: "", schema: [{ name: "hold_toggle", selector: { boolean: {} } }, { name: "hold_ms", selector: { number: { min: 300, max: 5000, step: 100, mode: "box" } } }] },
       { name: "theme", selector: { select: { mode: "dropdown", options: [
         { value: "", label: "Κανένα" },
         { value: "ios-dark-mode", label: "iOS dark" },
